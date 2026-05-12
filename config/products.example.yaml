@@ -1,0 +1,74 @@
+# Products to monitor. Copy this to products.yaml and fill in for real.
+#
+# Each product has:
+#   id           - short slug used in storage
+#   name         - display name
+#   url          - canonical URL (used in disclosed founder voice)
+#   one_liner    - what the product does, in your voice
+#   keywords     - phrases that imply someone might benefit from this product.
+#                  Used by scrapers (Reddit/HN/Bluesky) and the relevance filter.
+#                  Mix the obvious ones (your category) with phrases describing
+#                  the underlying problem (e.g. "my inbox is unmanageable").
+#   reddit_subs  - subs to scan. Pick subs YOU genuinely participate in or have
+#                  a credible reason to be in. Self-promo policies vary; use
+#                  ones that allow founder self-disclosure (most do if it's
+#                  on-topic).
+#   voice_notes  - anything that should shape the AI's drafts: tone,
+#                  vocabulary you'd never use, common framings, hard nos.
+#   off_topic_signals - phrases or thread types where the AI should DECLINE
+#                       to draft a response even if keywords match.
+
+products:
+  # Example product. Delete this and add your own.
+  - id: example
+    name: Example
+    url: https://example.com
+    one_liner: One-sentence description of what your product does, in your voice.
+    keywords:
+      - "your category term"
+      - "the underlying problem people complain about"
+      - "alternative to <competitor>"
+      - "looking for a tool that"
+    reddit_subs:
+      - SomeRelevantSub
+      - AnotherSub
+    voice_notes: |
+      Describe the tone you want. Examples:
+      - First-person, plain-spoken, never preachy.
+      - No emojis. No em dashes (use commas or periods).
+      - Don't promise outcomes. Be honest about what the product is and isn't.
+      - Brand name spelled "Example" (capitalized, one word).
+    off_topic_signals:
+      - "homework help"
+      - "for my child"
+      - "self-hosted"
+
+# Per-platform settings (defaults are reasonable; tune later if needed)
+scrapers:
+  reddit:
+    max_posts_per_sub: 25
+    max_age_hours: 48
+  hackernews:
+    max_results_per_keyword: 20
+    max_age_hours: 72
+  indiehackers:
+    feed: https://www.indiehackers.com/feed.xml
+  lobsters:
+    feed: https://lobste.rs/rss
+  bluesky:
+    max_results_per_keyword: 25
+  youtube:
+    max_videos_per_keyword: 5
+    max_comments_per_video: 30
+    max_age_hours: 168       # 7 days; YouTube videos have longer half-life
+
+# Filter thresholds (0-10 score from the AI relevance scorer)
+filter:
+  min_score: 6           # threads below this are dropped
+  draft_threshold: 7     # threads at-or-above get drafts generated
+
+# Founder identity used in disclosure (override per product if needed)
+founder:
+  name: # your first name, used as a fallback in drafted disclosure
+  reddit_username: # your Reddit handle (no `u/`), used to skip your own posts
+  youtube_channel_id: # your YouTube channel ID (UC...) or @handle, used to skip your own comments

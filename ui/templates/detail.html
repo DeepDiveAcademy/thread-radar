@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{ thread.title[:60] }} - thread-radar</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header>
+<h1><a href="{{ url_for('index') }}">thread-radar</a></h1>
+</header>
+
+<main class="detail">
+<!-- Metadata pill row -->
+<div class="meta-pills">
+<span class="platform-badge" style="color: {{ platform_colors.get(thread.platform, 'var(--text-muted)') }}">{{ thread.platform }}</span>
+<span class="product-badge">{{ thread.product_id }}</span>
+<span class="age-badge">{{ age_label(thread.discovered_at) }}</span>
+<span class="score-badge">{{ thread.relevance or '-' }}/10</span>
+{% if thread.comment_count is not none %}
+<span class="comment-badge">{{ thread.comment_count }} comments</span>
+{% endif %}
+<div class="score-bar">
+<div class="score-bar-fill" style="width: {{ (thread.relevance or 0) * 10 }}%"></div>
+</div>
+</div>
+
+<div class="thread-info">
+<h2>{{ thread.title }}</h2>
+<div class="meta">
+<span class="platform">{{ thread.platform }}</span>
+<span class="product">{{ thread.product_id }}</span>
+<span class="score">Score: {{ thread.relevance or '-' }}</span>
+<a href="{{ thread.url }}" target="_blank">View on {{ thread.platform }} -&gt;</a>
+</div>
+<div class="body-box">
+<pre class="body">{{ thread.body }}</pre>
+</div>
+</div>
+
+{% if thread.draft %}
+<div class="draft-box">
+<h3>Draft</h3>
+<pre id="draft-text">{{ thread.draft }}</pre>
+<button onclick="copyDraft()" class="btn-secondary">Copy</button>
+</div>
+{% endif %}
+
+<div class="edit-box">
+<h3>Edit Draft</h3>
+<form method="post" action="{{ url_for('save_draft', thread_id=thread.id) }}">
+<textarea name="draft" rows="12">{{ thread.draft or '' }}</textarea>
+<div class="form-actions">
+<button type="submit" class="btn-primary">Save Draft</button>
+</div>
+</form>
+</div>
+
+<div class="actions-row">
+{% if thread.status != 'posted' and thread.status != 'dismissed' %}
+<form method="post" action="{{ url_for('post_thread', thread_id=thread.id) }}" id="post-form">
+<button type="button" id="post-btn" data-url="{{ thread.url }}" class="btn-primary">Copy draft, open thread, mark posted</button>
+</form>
+<form method="post" action="{{ url_for('dismiss_thread', thread_id=thread.id) }}">
+<button type="submit" class="btn-secondary">Dismiss</button>
+</form>
+{% endif %}
+</div>
+</main>
+
+<script>
+function copyDraft() {
+    const text = document.getElementById('draft-text').innerText;
+    navigator.clipboard.writeText(text).then(() => {
+        alert('Draft copied to clipboard');
+    });
+}
+
+// One-click: copy current draft (edited or original) to clipboard, open the
+// source thread in a new tab, then mark posted in the db via AJAX. Works for
+// Reddit / HN / IH / Lobsters / Bluesky uniformly: paste-and-submit on the
+// platform and you are done.
+//
+// Order matters in Safari: window.open MUST run synchronously inside the
+// click handler before any await, otherwise the popup blocker kills it.
+const postBtn = document.getElementById('post-btn');
+if (postBtn) {
+    postBtn.addEventListener('click', async () => {
+        const url = postBtn.dataset.url;
+        const textarea = document.querySelector('textarea[name="draft"]');
+        const draft = textarea ? textarea.value : (document.getElementById('draft-text')?.innerText || '');
+        const form = document.getElementById('post-form');
+
+        // 1) Open source thread first — synchronous, survives popup blockers.
+        const opened = window.open(url, '_blank', 'noopener,noreferrer');
+        if (!opened) {
+            alert('Popup was blocked. Allow popups for this site, or open the thread manually:\n' + url);
+        }
+
+        // 2) Copy draft to clipboard (best effort).
+        let copied = false;
+        try {
+            await navigator.clipboard.writeText(draft);
+            copied = true;
+        } catch (err) {
+            console.warn('clipboard write failed:', err);
+        }
+
+        // 3) Mark posted via AJAX so this tab stays on the dashboard.
+        try {
+            const res = await fetch(form.action, {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            });
+            if (!res.ok) {
+                alert('Failed to mark as posted (HTTP ' + res.status + '). Status not updated.');
+                return;
+            }
+        } catch (err) {
+            alert('Failed to mark as posted: ' + err.message);
+            return;
+        }
+
+        // 4) Go back to the dashboard so the user sees the next thread to work on.
+        window.location.href = "{{ url_for('index') }}";
+    });
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="refresh" content="60">
+<title>{{ page_title }}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header>
+<h1><a href="{{ url_for('index') }}">thread-radar</a></h1>
+<form method="post" action="{{ url_for('scan_now', product=product_filter) }}" class="scan-form">
+<button type="submit" class="btn-primary">Scan now</button>
+</form>
+</header>
+
+<main>
+{% with messages = get_flashed_messages() %}
+{% if messages %}
+<div class="flash-messages">
+{% for msg in messages %}
+<div class="flash">{{ msg }}</div>
+{% endfor %}
+</div>
+{% endif %}
+{% endwith %}
+<!-- KPI strip -->
+<div class="kpi-strip">
+<div class="kpi-card">
+<div class="kpi-value">{{ kpis.new_today }}</div>
+<div class="kpi-label">New</div>
+<div class="kpi-sub">today</div>
+</div>
+<div class="kpi-card">
+<div class="kpi-value">{{ kpis.drafted_ready }}</div>
+<div class="kpi-label">Drafted</div>
+<div class="kpi-sub">ready</div>
+</div>
+<div class="kpi-card">
+<div class="kpi-value">{{ kpis.posted_this_week }}</div>
+<div class="kpi-label">Posted</div>
+<div class="kpi-sub">this wk</div>
+</div>
+<div class="kpi-card">
+<div class="kpi-value">{{ kpis.streak_days }}</div>
+<div class="kpi-label">Streak</div>
+<div class="kpi-sub">days</div>
+</div>
+<div class="kpi-card kpi-next">
+<div class="kpi-value">{% if kpis.next_to_post %}{{ kpis.next_to_post.platform }}{% else %}All clear{% endif %}</div>
+<div class="kpi-label">Next</div>
+<div class="kpi-sub">{% if kpis.next_to_post %}{{ age_label(kpis.next_to_post.discovered_at) }}{% else %}caught up{% endif %}</div>
+</div>
+</div>
+
+<!-- Next up section -->
+{% if next_up %}
+<section class="next-up">
+<h2>Next up</h2>
+<div class="next-up-grid">
+{% for t in next_up %}
+<a href="{{ url_for('thread_detail', thread_id=t.id) }}" class="next-up-card">
+<div class="next-up-header">
+<span class="platform-badge" style="color: {{ platform_colors.get(t.platform, 'var(--text-muted)') }}">{{ t.platform }}</span>
+<span class="product-badge">{{ t.product_id }}</span>
+<span class="score">{{ t.relevance or '-' }}</span>
+</div>
+<h3>{{ t.title[:80] }}{% if t.title|length > 80 %}...{% endif %}</h3>
+<div class="next-up-meta">{{ age_label(t.discovered_at) }}</div>
+</a>
+{% endfor %}
+</div>
+</section>
+{% endif %}
+
+<!-- Filter chips -->
+<div class="filter-bar">
+<div class="filter-group">
+<span class="filter-label">Products:</span>
+<a href="javascript:setFilter('product','')" class="chip {% if not product_filter %}active{% endif %}">All</a>
+{% for p in products %}
+<a href="javascript:setFilter('product','{{ p.id }}')" class="chip {% if product_filter == p.id %}active{% endif %}">{{ p.name }}</a>
+{% endfor %}
+</div>
+<div class="filter-group">
+<span class="filter-label">Status:</span>
+<a href="javascript:setFilter('status','')" class="chip {% if not status_filter %}active{% endif %}">All</a>
+<a href="javascript:setFilter('status','new')" class="chip {% if status_filter == 'new' %}active{% endif %}">New</a>
+<a href="javascript:setFilter('status','filtered_in')" class="chip {% if status_filter == 'filtered_in' %}active{% endif %}">Filtered-In</a>
+<a href="javascript:setFilter('status','drafted')" class="chip {% if status_filter == 'drafted' %}active{% endif %}">Drafted</a>
+<a href="javascript:setFilter('status','posted')" class="chip {% if status_filter == 'posted' %}active{% endif %}">Posted</a>
+<a href="javascript:setFilter('status','dismissed')" class="chip {% if status_filter == 'dismissed' %}active{% endif %}">Dismissed</a>
+</div>
+<div class="filter-group">
+<span class="filter-label">Platform:</span>
+<a href="javascript:setFilter('platform','')" class="chip {% if not platform_filter %}active{% endif %}">All</a>
+{% for pl in platforms %}
+<a href="javascript:setFilter('platform','{{ pl }}')" class="chip {% if platform_filter == pl %}active{% endif %}">{{ pl }}</a>
+{% endfor %}
+</div>
+</div>
+
+<!-- Main thread grid -->
+{% for status, threads in groups.items() %}
+{% if threads %}
+<section>
+<h2>{{ status.replace('_', ' ').title() }} <span class="count">({{ threads|length }})</span></h2>
+<div class="card-grid">
+{% for t in threads %}
+<div class="card {{ urgency_class(t.discovered_at) }}">
+<div class="card-header">
+<span class="platform-badge" style="color: {{ platform_colors.get(t.platform, 'var(--text-muted)') }}">{{ t.platform }}</span>
+<span class="score">{{ t.relevance or '-' }}</span>
+</div>
+<h3><a href="{{ url_for('thread_detail', thread_id=t.id) }}">{{ t.title[:80] }}{% if t.title|length > 80 %}...{% endif %}</a></h3>
+<div class="meta">
+{{ t.product_id }} &middot; {{ t.author or 'unknown' }} &middot; {{ age_label(t.discovered_at) }} &middot; <a href="{{ t.url }}" target="_blank">View -&gt;</a>
+</div>
+{% if t.draft %}
+<div class="draft-preview">{{ t.draft[:140] }}{% if t.draft|length > 140 %}...{% endif %}</div>
+{% endif %}
+<div class="actions">
+{% if status != 'posted' and status != 'dismissed' %}
+<button type="button"
+        class="btn-primary post-btn"
+        data-thread-id="{{ t.id }}"
+        data-url="{{ t.url }}"
+        data-draft="{{ t.draft or '' }}">Post</button>
+<form method="post" action="{{ url_for('dismiss_thread', thread_id=t.id) }}" style="display:inline;">
+<button type="submit" class="btn-secondary">Dismiss</button>
+</form>
+{% endif %}
+</div>
+</div>
+{% endfor %}
+</div>
+</section>
+{% endif %}
+{% endfor %}
+
+{% if not has_threads %}
+<div class="empty-state">
+<div class="empty-title">You are caught up</div>
+<div class="empty-sub">Nothing needs your attention right now.</div>
+</div>
+{% endif %}
+</main>
+
+<script>
+function setFilter(key, value) {
+    var url = new URL(window.location.href);
+    if (value) {
+        url.searchParams.set(key, value);
+    } else {
+        url.searchParams.delete(key);
+    }
+    window.location.href = url.toString();
+}
+
+// Post buttons: copy draft -> open source thread in a NEW tab -> mark posted
+// via AJAX -> reload the dashboard so the row moves to the Posted section.
+// window.open is synchronous before any await so Safari's popup blocker is
+// happy.
+document.querySelectorAll('.post-btn').forEach(function (btn) {
+    btn.addEventListener('click', async function () {
+        const threadId = btn.dataset.threadId;
+        const url = btn.dataset.url;
+        const draft = btn.dataset.draft || '';
+
+        const opened = window.open(url, '_blank', 'noopener,noreferrer');
+        if (!opened) {
+            alert('Popup was blocked. Allow popups for this site, or open the thread manually:\n' + url);
+        }
+
+        if (draft) {
+            try {
+                await navigator.clipboard.writeText(draft);
+            } catch (err) {
+                console.warn('clipboard write failed:', err);
+            }
+        }
+
+        btn.disabled = true;
+        try {
+            const res = await fetch('/thread/' + encodeURIComponent(threadId) + '/post', {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            });
+            if (!res.ok) {
+                btn.disabled = false;
+                alert('Failed to mark as posted (HTTP ' + res.status + ').');
+                return;
+            }
+        } catch (err) {
+            btn.disabled = false;
+            alert('Failed to mark as posted: ' + err.message);
+            return;
+        }
+
+        window.location.reload();
+    });
+});
+</script>
+</body>
+</html>
